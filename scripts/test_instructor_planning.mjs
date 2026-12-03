@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
+import { build } from 'esbuild';
 const load=async(path,prefix='')=>{
  const src=readFileSync(new URL(path,import.meta.url),'utf8');const code=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
  return import(`data:text/javascript;base64,${Buffer.from(prefix+code.replace(/^import .*;\r?\n/gm,'')).toString('base64')}`);
@@ -126,7 +127,13 @@ let calls=[],allowed=true,error=null;
 const reply={loaded_at:'2026-11-08T12:00:00Z',history_from:'2026-08-16',history_to:'2026-11-07',routine:null,aulas:[],historico:[],eventos:[],feriados:[],bloqueios:[]};
 globalThis.planningServiceDeps={validateRoutine:h.validateRoutine,planningDates:h.planningDates,validDateKey:dateUtils.validDateKey,
  tenantService:{getCurrentTenantId:()=> 'T'},permissionService:{checkPermission:async()=>allowed},supabase:{rpc:async(name,args)=>{calls.push({name,args});return{data:name==='salvar_rotina_instrutor'?{janelas:args.p_janelas,pausas:args.p_pausas,updated_at:'2026-11-08T12:00:00Z'}:reply,error};}}};
-const {instructorPlanningService:svc}=await load('../services/instructorPlanning.service.ts','const {validateRoutine,planningDates,validDateKey,tenantService,permissionService,supabase}=globalThis.planningServiceDeps;\n');
+const serviceBundle=await build({entryPoints:['services/instructorPlanning.service.ts'],bundle:true,write:false,platform:'node',format:'esm',plugins:[{
+ name:'planning-service-transport',setup(build){
+  build.onResolve({filter:/(lib\/supabase|tenant\.service|permission\.service)$/},args=>({path:args.path,namespace:'test'}));
+  build.onLoad({filter:/.*/,namespace:'test'},()=>({contents:'export const {tenantService,permissionService,supabase}=globalThis.planningServiceDeps;',loader:'js'}));
+ }
+}]});
+const {instructorPlanningService:svc}=await import(`data:text/javascript;base64,${Buffer.from(serviceBundle.outputFiles[0].text).toString('base64')}`);
 assert.equal((await svc.load('i',base.from,base.to)).routine.updated_at,null);
 assert.equal(calls[0].name,'consultar_planejamento_instrutor');
 await svc.save('i',realJourney,null,meal);

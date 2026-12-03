@@ -10,10 +10,12 @@ if (!rootElement) {
 }
 
 const root = ReactDOM.createRoot(rootElement);
+const isPlanningIntegration = window.location.pathname === '/integracoes/planejamento';
+const PlanningIntegrationApp = React.lazy(() => import('./components/PlanningIntegrationApp'));
 root.render(
   <React.StrictMode>
-    <ScheduleProvider>
+    {isPlanningIntegration ? <React.Suspense fallback={<p>Carregando EduPlanner…</p>}><PlanningIntegrationApp /></React.Suspense> : <ScheduleProvider>
       <App />
-    </ScheduleProvider>
+    </ScheduleProvider>}
   </React.StrictMode>
 );
