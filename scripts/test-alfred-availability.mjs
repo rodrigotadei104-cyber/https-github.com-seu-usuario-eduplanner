@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { PGlite } from '@electric-sql/pglite';
-import { availabilityHandler } from '../server/alfred-availability.mjs';
+import { availabilityHandler, identityGuard, alfredAccount } from '../server/alfred-availability.mjs';
 import { alfredTenant, queryArgs, readAvailability } from '../server/alfred-agenda-query.mjs';
 import unconfiguredRoute from '../api/alfred-disponibilidade.js';
 
@@ -146,4 +146,21 @@ test('sem credenciais ou em falha do banco, nunca responde que a vaga está livr
     const handler=availabilityHandler({token,now:fixed,store:()=>{throw new Error('detalhe interno');}});
     const r=await callViaHttp(t,handler,example);
     assert.equal(r.status,503);assert.doesNotMatch(JSON.stringify(r.body),/detalhe interno/);
+});
+test('guard de identidade: cache por TTL, revalidação após o prazo e falha nunca cacheada',async ()=>{
+    let calls=0,clock=1000;
+    const ok={name:alfredAccount,privileged:false,allowed:true,routine_isolation:true};
+    const tx=async()=>{calls++;return [ok];};
+    const guard=identityGuard({ttlMs:60000,now:()=>clock});
+    await guard(tx);assert.equal(calls,1);
+    clock+=30000;await guard(tx);assert.equal(calls,1,'dentro do TTL não rescaneia o catálogo');
+    clock+=30001;await guard(tx);assert.equal(calls,2,'após o TTL revalida');
+    for (const bad of [{...ok,privileged:true},{...ok,allowed:false},{...ok,routine_isolation:false},{...ok,name:'postgres'}]) {
+        const g=identityGuard({ttlMs:60000,now:()=>clock});
+        const txBad=async()=>{calls++;return [bad];};
+        await assert.rejects(g(txBad),/Identidade indevida/);
+        const before=calls;
+        await assert.rejects(g(txBad),/Identidade indevida/);
+        assert.equal(calls,before+1,'falha de identidade não entra no cache');
+    }
 });

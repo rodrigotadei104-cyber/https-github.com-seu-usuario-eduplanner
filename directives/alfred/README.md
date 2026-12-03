@@ -1,6 +1,6 @@
 # Consulta de disponibilidade de Araraquara para o Alfred
 
-**Estado:** implementação candidata local, não habilitada. Base: `02ab894114000f2cdcf228ec1777b458a06d242f`. Nenhuma credencial foi criada. Uma inspeção de metadados em produção confirmou RLS nas seis tabelas e duas funções herdadas via PUBLIC; os testes continuam locais e os dados são fictícios.
+**Estado:** habilitada em produção (check vivo sem token em 03/12/2026 respondeu 401 = credenciais configuradas). Melhorias de desempenho aplicadas localmente em 03/12/2026, pendentes de publicação. Base original: `02ab894114000f2cdcf228ec1777b458a06d242f`. Os testes continuam locais e os dados são fictícios.
 
 ## Contrato
 
@@ -27,3 +27,16 @@ Referências: [funções Node na Vercel](https://vercel.com/docs/functions/runti
 ## Validação local
 
 `npm ci`, `npm run test:alfred`, `npm run build`. Os testes usam PostgreSQL descartável via PGlite e HTTP local, com dados fictícios; não existem credenciais do EduPlanner nos testes ou no patch. Também verificar o endpoint no ambiente de testes da Vercel antes de ativar.
+
+## Desempenho (medido em produção em 03/12/2026, consultas somente leitura)
+
+Custo por request antes da melhoria: check de identidade/isolamento ~78 ms (varredura de `pg_proc` + `has_function_privilege` a cada chamada); planejamento da consulta de disponibilidade ~25 ms (`prepare: false` replaneja o CTE a cada chamada); execução ~28 ms (2.691 aulas e 302 eventos na unidade; o seq scan de `events` custa 0,1 ms — índice novo desnecessário nesse volume). Vercel `iad1` e banco `us-east-1`: mesma região, RTT ~1–5 ms.
+
+Mudanças (somente código, sem migração nem configuração nova):
+
+1. `identityGuard` com TTL de 60 s por conexão: revalida a identidade em conexão nova e ao vencer o prazo; falha de identidade nunca entra no cache. Trade-off assumido: deriva de privilégios é detectada em ≤ 60 s em vez de imediatamente; o statement de disponibilidade continua sendo um SELECT read-only fixo, então deriva não o transforma em escrita.
+2. `prepare` adaptativo: `true` fora da porta 6543 (pooler transacional não sustenta prepared statements); amortiza o planejamento da consulta entre requests.
+3. Pool: `idle_timeout` 60 s e `max: 2` (antes 10 s / 1), mesmo papel de menor privilégio e transação somente leitura; `statement_timeout` de 4 s mantido.
+4. Sem cache de resposta (fail-closed preservado) e sem índices novos (desnecessários no volume atual).
+
+Efeito esperado: ~130 ms → ~30 ms de banco por request quente. Validação: `npm run test:alfred` 7/7 (inclui teste do guard: cache por TTL, revalidação após o prazo e falha nunca cacheada), `node --check` da rota, `tsc --noEmit` e `npm run build`.

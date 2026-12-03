@@ -1,6 +1,27 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 
 export const zone = 'America/Sao_Paulo';
+export const alfredAccount = 'eduplanner_alfred_login';
+// The identity/isolation proof is connection-scoped: re-run on a new connection and at least every ttlMs,
+// instead of scanning pg_proc on every request. The availability statement itself stays a fixed read-only SELECT,
+// so a privilege drift inside the TTL window cannot turn it into a write.
+export function identityGuard({ ttlMs = 60000, now = () => Date.now() } = {}) {
+    let checkedAt = 0;
+    return async tx => {
+        if (checkedAt && now() - checkedAt < ttlMs) return;
+        const [identity] = await tx`
+            select current_user::text as name, r.rolsuper or r.rolbypassrls as privileged,
+                   pg_has_role(current_user, 'eduplanner_alfred_read', 'USAGE') as allowed,
+                   not exists (
+                       select from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid=p.pronamespace
+                       where n.nspname='public' and (p.prosecdef or p.provolatile='v')
+                         and has_function_privilege(current_user,p.oid,'EXECUTE')
+                   ) as routine_isolation
+            from pg_catalog.pg_roles r where r.rolname=current_user`;
+        if (identity?.name !== alfredAccount || identity?.privileged !== false || identity?.allowed !== true || identity?.routine_isolation !== true) throw new Error('Identidade indevida');
+        checkedAt = now();
+    };
+}
 const dayFormat = new Intl.DateTimeFormat('en-CA', {timeZone: zone, year:'numeric',month:'2-digit',day:'2-digit'});
 const dateKey = /^\d{4}-\d\d-\d\d$/;
 const clock = /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,6})?)?$/;
