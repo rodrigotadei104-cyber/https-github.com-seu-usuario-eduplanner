@@ -63,9 +63,18 @@ Todas usam o escopo OAuth existente `planning:read`, anotações `readOnlyHint: 
 - `node node_modules/typescript/bin/tsc --noEmit`: aprovado.
 - `npm run build`: aprovado; permanecem os avisos pré-existentes de chunk e imports mistos. O módulo novo é server-side e não entra no bundle do navegador.
 
-## Pendências antes de publicação
+## Publicação
 
-1. Seguir `DEPLOY_SAFETY_PROTOCOL.md`: conferência de destino/autor/branch e “sim” escrito para a publicação concreta. **Nenhum push ou deploy foi feito nesta preparação.**
-2. Teste autenticado nos clientes reais (ChatGPT Plus e Claude) com as novas ferramentas, incluindo negação/revogação.
-3. Validação das consultas com dados reais autorizados da unidade, sem criar turmas de teste em produção.
-4. Como não há migração nem variável nova, a ativação em produção depende apenas do deploy do código com `EDUPLANNER_MCP_ENABLED=true` já configurado; reversão = reverter o deploy, sem impacto em dados.
+Publicado em 03/12/2026 com o “sim” escrito do Rodrigo em resposta à pergunta do passo 2 do `DEPLOY_SAFETY_PROTOCOL.md`:
+
+- Commit `2d8c8d6` enviado por fast-forward a `origin/main` (base `89533b1`, ponto de retorno).
+- Push pela conta `rodrigotadei104-cyber` via `gh auth switch` (o helper de credencial é o gh; a conta ativa padrão não tem escrita neste repositório), restaurando a conta original em seguida.
+- Deploy de produção `dpl_AEGa9Erzch839r9qLkvciMrc5DSM` confirmado READY para o commit publicado.
+- Checks vivos somente leitura em `https://eduplanner-alpha.vercel.app` (4/4): discovery OAuth 200 com PKCE S256, resource metadata 200, MCP sem token 401 com challenge correto, cliente OAuth desconhecido 400 `invalid_client`. Nenhuma turma de teste criada; nenhum dado alterado.
+- Sem migração nem variável nova; reversão = reverter o deploy, sem impacto em dados.
+
+## Pendências após a publicação
+
+1. Teste autenticado nos clientes reais (ChatGPT Plus e Claude) com as 14 ferramentas, incluindo negação/revogação de acesso.
+2. Validação das consultas de gestão com dados reais autorizados da unidade, sem criar turmas de teste em produção.
+3. `consultar_habilitacoes_instrutor` segue adiada; cadastro formal de competências é evolução separada.
