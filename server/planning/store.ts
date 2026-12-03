@@ -7,7 +7,7 @@ export interface Actor { id: string; tenantId: string; role: string }
 type Query = any;
 export interface ProposalBuild { request: any; snapshot: any; presentation: any }
 export function openPlanningDatabase(config: PlanningConfig) {
-    return postgres(config.connection, { ssl: { rejectUnauthorized: true }, max: 2, prepare: false,
+    return postgres(config.connection, { ssl: { rejectUnauthorized: true, ...(config.databaseCa ? { ca: config.databaseCa } : {}) }, max: 2, prepare: false,
         connect_timeout: 5, idle_timeout: 10, connection: { application_name: 'eduplanner-planning' } });
 }
 function canonical(value: any): string {

@@ -1,6 +1,6 @@
 # Ativação da conexão de planejamento do EduPlanner
 
-Preparação local em 03/12/2026. **Não ativada nem publicada.**
+Implementação publicada em 03/12/2026 no commit `91a701f`; primeiro deploy confirmado Ready. **Ativação e conexão dos clientes ainda em validação.**
 
 ## Entrega preparada
 
@@ -64,12 +64,13 @@ O SQL de conferência pós-instalação deve confirmar RLS em todas as cinco tab
 | `EDUPLANNER_MCP_ENABLED` | Só o valor literal `true` habilita os handlers; inicialmente manter ausente ou desabilitado |
 | `EDUPLANNER_MCP_ORIGIN` | Origem HTTPS canônica do ambiente, sem caminho ou query |
 | `EDUPLANNER_MCP_DB_URL` | Credencial da identidade nova; não usar `postgres`, service role ou a conexão do Alfred |
+| `EDUPLANNER_MCP_DB_CA` | Certificado raiz PEM obtido em Database Settings do Supabase, quando a cadeia não está nas autoridades padrão do Node.js; a verificação TLS permanece obrigatória |
 | `VITE_SUPABASE_URL` | URL já usada pelo aplicativo para validar o login |
 | `VITE_SUPABASE_ANON_KEY` | Chave pública já usada pelo aplicativo; nunca service role |
 
 Se as variáveis públicas existentes não estiverem disponíveis ao runtime do backend, os aliases `EDUPLANNER_AUTH_URL` e `EDUPLANNER_AUTH_PUBLISHABLE_KEY` permitem fornecê-las sem alterar o aplicativo. O código recusa chave com prefixo `sb_secret_` e JWT cujo papel não seja `anon`.
 
-As variáveis novas não foram cadastradas. Os valores existentes não foram modificados. Sem configuração válida, os três endpoints novos retornam 404. A rota de revisão não adiciona uma nova aba ao aplicativo atual; ela é aberta pelo link da proposta e oferece acesso a “Minhas conexões”.
+Cadastrar somente variáveis novas, preservando os valores existentes. Sem configuração válida, os três endpoints novos retornam 404. A rota de revisão não adiciona uma nova aba ao aplicativo atual; ela é aberta pelo link da proposta e oferece acesso a “Minhas conexões”.
 
 ## Cadastro dos clientes OAuth
 

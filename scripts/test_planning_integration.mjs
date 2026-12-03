@@ -42,6 +42,7 @@ try {
     assert.ok(api.configuration(environment));
     assert.equal(api.configuration({ ...environment, EDUPLANNER_MCP_ENABLED: undefined }), null);
     assert.equal(api.configuration({ ...environment, EDUPLANNER_MCP_ORIGIN: 'http://planner.invalid' }), null);
+    assert.equal(api.configuration({ ...environment, EDUPLANNER_MCP_DB_CA: 'invalid certificate' }), null);
     assert.equal(api.configuration({ ...environment, EDUPLANNER_MCP_DB_URL: 'postgresql://postgres:fixture@pool.invalid/postgres' }), null);
     assert.equal(api.configuration({ ...environment, VITE_SUPABASE_ANON_KEY: 'sb_secret_fixture' }), null);
     admin = postgres(`postgresql://postgres@127.0.0.1:${port}/${database}`, { ssl: false, max: 1 });

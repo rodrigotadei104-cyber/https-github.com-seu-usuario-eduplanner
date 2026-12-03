@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual, X509Certificate } from 'node:crypto';
 export const scopes = ['planning:read', 'planning:propose'] as const;
 export const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const opaqueToken = () => randomBytes(32).toString('base64url');
@@ -13,7 +13,7 @@ export class PlanningError extends Error {
 }
 export interface PlanningConfig {
     origin: string; resource: string; supabaseUrl: string; publishableKey: string;
-    connection: string; enabled: boolean; allowedOrigins: string[];
+    connection: string; databaseCa?: string; enabled: boolean; allowedOrigins: string[];
 }
 export function configuration(env: Record<string, string | undefined>): PlanningConfig | null {
     if (env.EDUPLANNER_MCP_ENABLED !== 'true') return null;
@@ -31,8 +31,11 @@ export function configuration(env: Record<string, string | undefined>): Planning
             const payload = JSON.parse(Buffer.from(publishableKey.split('.')[1], 'base64url').toString());
             if (payload.role !== 'anon') return null;
         }
+        const databaseCa = env.EDUPLANNER_MCP_DB_CA?.trim();
+        if (databaseCa && !new X509Certificate(databaseCa).ca) return null;
         return { origin: origin.origin, resource: `${origin.origin}/api/planejamento-mcp`, supabaseUrl: auth.origin,
             publishableKey, connection: env.EDUPLANNER_MCP_DB_URL!, enabled: true,
+            ...(databaseCa ? { databaseCa } : {}),
             allowedOrigins: [origin.origin, 'https://chatgpt.com', 'https://claude.ai'] };
     } catch { return null; }
 }
