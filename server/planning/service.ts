@@ -14,7 +14,7 @@ import { planningDates, validateRoutine } from '../../utils/instructorPlanning.j
 export const idSchema = z.string().regex(uuidPattern, 'Informe um identificador UUID válido.');
 export const searchSchema = z.object({ busca: z.string().trim().max(100).default(''), pagina: z.number().int().min(0).max(1000).default(0) }).strict();
 const daySchema = z.string().refine(validDateKey, 'Informe uma data válida no formato AAAA-MM-DD.');
-const windowSchema = z.object({ dia: z.number().int().min(0).max(6), inicio: z.string().regex(/^\d{2}:\d{2}$/), fim: z.string().regex(/^\d{2}:\d{2}$/) }).strict();
+export const windowSchema = z.object({ dia: z.number().int().min(0).max(6), inicio: z.string().regex(/^\d{2}:\d{2}$/), fim: z.string().regex(/^\d{2}:\d{2}$/) }).strict();
 export const proposalSchema = z.object({
     cursoId: idSchema, instrutores: z.array(idSchema).min(1).max(100).refine(ids => new Set(ids).size === ids.length),
     permitidos: z.record(idSchema, z.array(idSchema).min(1).max(100)),

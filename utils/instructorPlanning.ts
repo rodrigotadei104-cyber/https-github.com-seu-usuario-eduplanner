@@ -21,7 +21,7 @@ export function mergePlanningIntervals(values: Interval[]): Interval[] {
     }
     return result;
 }
-function subtract(windows: Interval[], occupied: Interval[]): Interval[] {
+export function subtract(windows: Interval[], occupied: Interval[]): Interval[] {
     let result = mergePlanningIntervals(windows);
     for (const [start,end] of mergePlanningIntervals(occupied)) result = result.flatMap(([a,b]) => {
         if (start >= b || end <= a) return [[a,b] as Interval];

@@ -141,8 +141,11 @@ try {
     const initialized = await rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'local-integration-test', version: '1' } });
     assert.equal(initialized.status, 200); assert.equal(initialized.data.result.serverInfo.name, 'eduplanner-planejamento');
     assert.equal((await rpc('tools/list', {}, token, 'https://attacker.invalid')).status, 403);
-    const listed = await rpc('tools/list'); assert.equal(listed.status, 200); assert.equal(listed.data.result.tools.length, 5);
+    const listed = await rpc('tools/list'); assert.equal(listed.status, 200); assert.equal(listed.data.result.tools.length, 14);
     assert.ok(!listed.data.result.tools.some(t => /confirm|criar|sql|execut/i.test(t.name)));
+    const managementNames = ['consultar_disponibilidade_instrutor', 'consultar_agenda_instrutor', 'listar_turmas', 'consultar_disponibilidade_sala',
+        'consultar_ferias_instrutores', 'consultar_carga_horaria_instrutor', 'consultar_conflitos_cronograma', 'consultar_ocupacao_semanal', 'consultar_indicadores_unidade'];
+    assert.ok(managementNames.every(n => listed.data.result.tools.some(t => t.name === n && t.annotations?.readOnlyHint === true)));
     const courses = await rpc('tools/call', { name: 'buscar_cursos', arguments: {} });
     assert.ok(courses.data.result.structuredContent.cursos.every(c => c.id !== '80000000-0000-0000-0000-000000000002'));
     assert.equal((await app({ action: 'connections' }, token)).status, 401, 'An MCP token cannot authenticate an approval');
@@ -199,7 +202,135 @@ try {
     await app({ action: 'revokeConnection', id: connections.id });
     const stored = await admin`select hash from eduplanner_planning_private.tokens`;
     assert.ok(stored.every(r => /^[a-f0-9]{64}$/.test(r.hash) && r.hash !== token));
-    console.log('OK: HTTP → OAuth PKCE → MCP oficial → RLS → proposta 40h → aprovação autenticada → turma/aulas/auditoria; replay, revogação, isolamento, viewer, conflito novo, rollback integral, repetição e concorrência. Auth externo simulado; nenhum acesso à produção.');
+
+    // ---- Gestão operacional: nove ferramentas somente leitura sobre dados seed ----
+    const tenant = '10000000-0000-0000-0000-000000000001';
+    const gest1 = '20000000-0000-0000-0000-000000000011', gest2 = '20000000-0000-0000-0000-000000000012';
+    const turmaGestao = '30000000-0000-0000-0000-000000000001', turmaSem = '30000000-0000-0000-0000-000000000002';
+    await admin`insert into public.instrutores(id,tenant_id,nome,active) values(${gest1},${tenant},'Gestor Um',true),(${gest2},${tenant},'Gestor Dois',true)`;
+    await admin`insert into public.instrutor_rotinas(tenant_id,instrutor_id,janelas,updated_by)
+        values(${tenant},${gest1},${admin.json([1,2,3,4,5].map(dia => ({ dia, inicio:'08:00', fim:'12:00' })))},${adminId})`;
+    await admin`insert into public.turmas(id,tenant_id,numero_turma,curso_id,instrutor_id,sala_padrao,data_inicio,dias_semana_selecionados,horarios_do_dia,status) values
+        (${turmaGestao},${tenant},'GESTAO-1',${courseId},${gest1},'Sala Gestão',${later(40)},array[]::integer[],'[]'::jsonb,'em_andamento'),
+        (${turmaSem},${tenant},'GESTAO-SEM',${courseId},null,'Sala Gestão',${later(43)},array[]::integer[],'[]'::jsonb,'planejada'),
+        ('30000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000002','GESTAO-OUTRA','80000000-0000-0000-0000-000000000002',null,'Sala Outra',${later(40)},array[]::integer[],'[]'::jsonb,'planejada')`;
+    const seedAula = async (data, inicio, fim, opts = {}) => admin`insert into public.aulas
+        (id,tenant_id,data,horario_inicio,horario_fim,instrutor_id,nome_instrutor,sala,turma_id,disciplina_id,numero_turma,status,auto_gerada,carga_horaria_materia,nome_curso,nome_materia)
+        values(gen_random_uuid(),${tenant},${data},${inicio},${fim},${opts.instrutorId ?? null},${opts.nomeInstrutor ?? null},${opts.sala ?? 'Sala Gestão'},
+        ${opts.turmaId ?? turmaGestao},${'disciplinaId' in opts ? opts.disciplinaId : subjectA},${opts.numero ?? 'GESTAO-1'},'agendada',true,${opts.horas ?? null},${opts.nomeCurso ?? null},${opts.nomeMateria ?? null})`;
+    await seedAula(later(40), '08:00', '10:00', { instrutorId: gest1, horas: 2 });
+    await seedAula(later(40), '10:00', '12:00', { instrutorId: gest1, horas: 2 });
+    await seedAula(later(40), '09:00', '11:00', { instrutorId: gest1, sala: 'Sala Gestão 2', horas: 2 });
+    await seedAula(later(40), '09:00', '11:00', { instrutorId: gest2, horas: 2 });
+    await seedAula(later(41), '08:00', '12:00', { instrutorId: gest1, horas: 4 });
+    await seedAula(later(42), '08:00', '10:00', { nomeInstrutor: 'Gestor Um', disciplinaId: null, nomeCurso: 'Curso Legado', nomeMateria: 'Matéria Legada' });
+    await seedAula(later(43), '08:00', '10:00', { nomeInstrutor: 'Instrutor Fantasma', turmaId: turmaSem, numero: 'GESTAO-SEM', horas: 2 });
+    await seedAula(later(45), '08:00', '10:00', { instrutorId: gest2, horas: 2 });
+    await seedAula(later(47), '08:00', '10:00', { instrutorId: gest1, horas: 2 });
+    await admin`insert into public.events(id,tenant_id,instructor_id,name,date,start_time,end_time,type,status) values
+        (gen_random_uuid(),${tenant},${gest1},'Reunião Gestor',${later(41)},'08:30','09:30','reuniao','agendado'),
+        (gen_random_uuid(),${tenant},${gest2},'Férias',${later(44)},'00:00','23:59','ferias','agendado'),
+        (gen_random_uuid(),${tenant},${gest2},'Férias',${later(45)},'00:00','23:59','ferias','agendado'),
+        (gen_random_uuid(),${tenant},${gest2},'Férias',${later(46)},'00:00','23:59','ferias','agendado')`;
+    await admin`insert into public.feriados(id,tenant_id,data,descricao,ativo) values(gen_random_uuid(),${tenant},${later(47)},'Feriado de Gestão',true)`;
+    const mgmtConnection = await connect(), mgmtToken = (await form(mgmtConnection.fields)).data.access_token;
+    const mgmtRestricted = await connect('planning:read'), mgmtRestrictedToken = (await form(mgmtRestricted.fields)).data.access_token;
+    const mgmtViewer = await connect(undefined, 'local-viewer'), mgmtViewerToken = (await form(mgmtViewer.fields)).data.access_token;
+    const mgmt = async (name, args, bearer = mgmtToken) => {
+        const response = await rpc('tools/call', { name, arguments: args }, bearer);
+        assert.ok(response.data.result, `MCP ${name} sem resultado: ${JSON.stringify(response.data).slice(0, 900)}`);
+        return response.data.result;
+    };
+    const periodoGestao = { de: later(40), ate: later(47) };
+    const past = new Date(today); past.setDate(past.getDate() - 30);
+    const pastDe = key(past); past.setDate(past.getDate() + 7); const pastAte = key(past);
+
+    const disp = await mgmt('consultar_disponibilidade_instrutor', { instrutorId: gest1, ...periodoGestao });
+    assert.equal(disp.isError, undefined, JSON.stringify(disp));
+    assert.equal(disp.structuredContent.dias.length, 8);
+    assert.equal(disp.structuredContent.origemJanelas, 'Referência cadastrada');
+    assert.ok(disp.structuredContent.dias.find(d => d.data === later(47)).bloqueios.length > 0);
+    assert.ok(disp.structuredContent.dias.some(d => d.turnos.some(t => t.status === 'disponivel')));
+    assert.ok(disp.structuredContent.resumo.minutosOcupados > 0);
+    assert.equal((await mgmt('consultar_disponibilidade_instrutor', { instrutorId: gest1, de: pastDe, ate: pastAte })).isError, true);
+    assert.equal((await mgmt('consultar_disponibilidade_instrutor', { instrutorId: '20000000-0000-0000-0000-000000000099', ...periodoGestao })).isError, true);
+
+    const agenda = (await mgmt('consultar_agenda_instrutor', { instrutorId: gest1, ...periodoGestao })).structuredContent;
+    assert.equal(agenda.resumo.totalAulas, 6);
+    assert.equal(agenda.resumo.minutosAulas, 840);
+    assert.ok(agenda.aulas.some(a => a.legado === true));
+    assert.ok(agenda.eventos.some(e => e.nome === 'Reunião Gestor'));
+    assert.ok(agenda.feriados.some(f => f.data === later(47)));
+    assert.equal((await mgmt('consultar_agenda_instrutor', { instrutorId: gest1, de: pastDe, ate: pastAte })).structuredContent.resumo.totalAulas, 0);
+
+    const turmasGestao = (await mgmt('listar_turmas', { busca: 'GESTAO' })).structuredContent;
+    assert.equal(turmasGestao.turmas.length, 2, 'A turma de outra unidade não pode aparecer');
+    const gestao1 = turmasGestao.turmas.find(t => t.numero === 'GESTAO-1');
+    assert.equal(gestao1.totalAulas, 8); assert.equal(gestao1.instrutoresDistintos, 2); assert.equal(gestao1.aulasSemInstrutor, 1);
+    assert.equal(gestao1.instrutor, 'Gestor Um'); assert.equal(gestao1.status, 'em_andamento');
+    const gestaoSem = turmasGestao.turmas.find(t => t.numero === 'GESTAO-SEM');
+    assert.equal(gestaoSem.totalAulas, 1); assert.equal(gestaoSem.aulasSemInstrutor, 1); assert.equal(gestaoSem.instrutor, null);
+    assert.deepEqual((await mgmt('listar_turmas', { busca: 'GESTAO', status: 'planejada' })).structuredContent.turmas.map(t => t.numero), ['GESTAO-SEM']);
+
+    const salas = (await mgmt('consultar_disponibilidade_sala', periodoGestao)).structuredContent;
+    assert.ok(salas.salas.find(s => s.nome === 'Sala Gestão').ocupacoesNoPeriodo >= 7);
+    const sala = (await mgmt('consultar_disponibilidade_sala', { sala: 'sala gestão', ...periodoGestao,
+        janelas: [0,1,2,3,4,5,6].map(dia => ({ dia, inicio:'08:00', fim:'12:00' })) })).structuredContent;
+    assert.equal(sala.ocupacoes.length, 8);
+    assert.deepEqual(sala.livres.find(d => d.data === later(44)).intervalos, [{ inicio:'08:00', fim:'12:00' }]);
+    assert.equal(sala.livres.find(d => d.data === later(47)), undefined, 'Feriado bloqueia a sala');
+
+    const ferias = (await mgmt('consultar_ferias_instrutores', periodoGestao)).structuredContent;
+    assert.deepEqual(ferias.ferias.find(f => f.instrutorId === gest2),
+        { instrutorId: gest2, instrutor: 'Gestor Dois', nome: 'Férias', de: later(44), ate: later(46), dias: 3 });
+    assert.equal((await mgmt('consultar_ferias_instrutores', { instrutorId: gest1, ...periodoGestao })).structuredContent.ferias.length, 0);
+
+    const carga = (await mgmt('consultar_carga_horaria_instrutor', periodoGestao)).structuredContent;
+    const cargaGest1 = carga.instrutores.find(i => i.instrutorId === gest1);
+    assert.equal(cargaGest1.aulas, 6); assert.equal(cargaGest1.minutos, 840); assert.equal(cargaGest1.horasAula, 14);
+    const cargaGest2 = carga.instrutores.find(i => i.instrutorId === gest2);
+    assert.equal(cargaGest2.aulas, 2); assert.equal(cargaGest2.horasAula, 4);
+    const cargaFantasma = carga.instrutores.find(i => i.instrutorId === null);
+    assert.equal(cargaFantasma.instrutor, 'Sem instrutor vinculado'); assert.equal(cargaFantasma.aulas, 1);
+    const cargaDetalhe = (await mgmt('consultar_carga_horaria_instrutor', { instrutorId: gest1, ...periodoGestao })).structuredContent;
+    assert.equal(cargaDetalhe.total.horasAula, 14);
+    assert.equal(cargaDetalhe.detalhe.find(d => d.disciplinaId === null).horasAula, 2);
+    assert.ok((await mgmt('consultar_carga_horaria_instrutor', {})).structuredContent.periodo.de.endsWith('-01'));
+
+    const conflitos = (await mgmt('consultar_conflitos_cronograma', periodoGestao)).structuredContent;
+    assert.ok(conflitos.total >= 9, JSON.stringify(conflitos));
+    for (const tipo of ['instrutor_sobreposto', 'sala_sobreposta', 'aula_em_ferias', 'feriado_bloqueio', 'sem_instrutor', 'turma_sem_instrutor'])
+        assert.ok(conflitos.conflitos.some(c => c.tipo === tipo), `Conflito ausente: ${tipo}`);
+    const conflitosSala = (await mgmt('consultar_conflitos_cronograma', { sala: 'Sala Gestão', ...periodoGestao })).structuredContent;
+    assert.ok(conflitosSala.conflitos.length >= 1 && conflitosSala.conflitos.every(c => c.sala === 'Sala Gestão'));
+    const conflitosGest1 = (await mgmt('consultar_conflitos_cronograma', { instrutorId: gest1, ...periodoGestao })).structuredContent;
+    assert.ok(!conflitosGest1.conflitos.some(c => ['sem_instrutor', 'turma_sem_instrutor', 'aula_em_ferias'].includes(c.tipo)));
+    assert.equal((await mgmt('consultar_conflitos_cronograma', { de: key(today), ate: later(100) })).isError, true);
+
+    const ocupacao = (await mgmt('consultar_ocupacao_semanal', periodoGestao)).structuredContent;
+    assert.ok(ocupacao.semanas.length >= 2);
+    const soma = (id, campo) => ocupacao.semanas.reduce((t, s) => t + s.instrutores.find(i => i.instrutorId === id)[campo], 0);
+    assert.equal(soma(gest1, 'minutosAulas'), 840);
+    assert.equal(soma(gest2, 'minutosAulas'), 240);
+    assert.ok(ocupacao.semanas.every(s => s.instrutores.find(i => i.instrutorId === gest2).capacidadeMinutos === null));
+    assert.ok(ocupacao.semanas.every(s => s.instrutores.find(i => i.instrutorId === gest2).ocupacaoPercentual === null));
+    assert.ok(ocupacao.semanas.map(s => s.instrutores.find(i => i.instrutorId === gest1))
+        .some(w => w.capacidadeMinutos > 0 && w.ocupacaoPercentual >= 0 && w.ocupacaoPercentual <= 100));
+    assert.equal((await mgmt('consultar_ocupacao_semanal', { de: pastDe, ate: pastAte })).isError, true);
+    const ocupacaoFiltrada = (await mgmt('consultar_ocupacao_semanal', { instrutorId: gest2, ...periodoGestao })).structuredContent;
+    assert.ok(ocupacaoFiltrada.semanas.every(s => s.instrutores.length === 1 && s.instrutores[0].instrutorId === gest2));
+
+    const ind = (await mgmt('consultar_indicadores_unidade', periodoGestao)).structuredContent;
+    assert.ok(ind.aulas.total >= 9); assert.ok(ind.aulas.semInstrutor >= 1); assert.equal(ind.aulas.passadasPendentes, 0);
+    assert.ok(ind.aulas.horasAula >= 20);
+    assert.ok(ind.turmas.porStatus.planejada >= 1 && ind.turmas.porStatus.em_andamento >= 1);
+    assert.ok(ind.instrutores.ativos >= 2);
+    assert.ok(ind.rankings.instrutores.length <= 5 && ind.rankings.cursos.length <= 5);
+    assert.ok(ind.calendario.feriados >= 1 && ind.calendario.ferias >= 3);
+    assert.equal((await mgmt('consultar_indicadores_unidade', periodoGestao, mgmtViewerToken)).isError, undefined);
+    assert.equal((await mgmt('listar_turmas', { busca: 'GESTAO' }, mgmtRestrictedToken)).isError, undefined);
+    assert.equal((await mgmt('propor_cronograma', args, mgmtRestrictedToken)).isError, true);
+    console.log('OK: HTTP → OAuth PKCE → MCP oficial → RLS → proposta 40h → aprovação autenticada → turma/aulas/auditoria; replay, revogação, isolamento, viewer, conflito novo, rollback integral, repetição e concorrência. Gestão: 9 ferramentas somente leitura com disponibilidade, agenda, turmas, sala, férias, carga, conflitos, ocupação e indicadores sob RLS. Auth externo simulado; nenhum acesso à produção.');
     if (process.argv.includes('--serve')) {
         const review = await service.propose(adminId, { ...args, numero: 'LOCAL-REVIEW', sala: 'Sala de revisão local', procurarAPartir: later(90), terminarAte: later(120) });
         const built = await build({ stdin: { contents: "import React from 'react'; import {createRoot} from 'react-dom/client'; import App from './components/PlanningIntegrationApp'; createRoot(document.getElementById('root')).render(<><div style={{background:'#fef3c7',padding:4,textAlign:'center',position:'fixed',top:0,left:0,right:0,zIndex:50}}>Validação local · dados fictícios · sem acesso à produção</div><App/></>);", resolveDir: process.cwd(), loader: 'tsx' },

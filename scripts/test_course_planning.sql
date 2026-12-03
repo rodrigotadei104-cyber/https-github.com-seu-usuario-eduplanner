@@ -4,6 +4,7 @@ create table public.catalogo_cursos(id uuid primary key,tenant_id uuid,nome_curs
 create table public.disciplinas_curso(id uuid primary key,tenant_id uuid,curso_id uuid,nome_disciplina text,carga_horas numeric,tipo_disciplina text,ordem integer);
 create table public.turmas(id uuid primary key,tenant_id uuid,numero_turma text,curso_id uuid,instrutor_id uuid,sala_padrao text,data_inicio date,dias_semana_selecionados integer[],horarios_do_dia jsonb,status text);
 alter table public.aulas add column auto_gerada boolean default false;
+alter table public.cursos add column if not exists minutos_por_hora integer default 60;
 alter table public.aulas add constraint test_curriculum_fk foreign key(disciplina_id) references public.disciplinas_curso(id) not valid;
 grant select,insert,update,delete on public.catalogo_cursos,public.disciplinas_curso,public.turmas to authenticated;
 alter table public.catalogo_cursos enable row level security;

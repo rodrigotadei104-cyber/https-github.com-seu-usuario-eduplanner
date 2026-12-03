@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:alfred": "node --test scripts/test-alfred-availability.mjs",
-    "test:planning": "node scripts/test_multi_instructor_course_planning.mjs && node scripts/test_course_planning.mjs && node scripts/test_course_planning_service.mjs && node scripts/test_instructor_planning.mjs",
+    "test:planning": "node scripts/test_multi_instructor_course_planning.mjs && node scripts/test_course_planning.mjs && node scripts/test_course_planning_service.mjs && node scripts/test_instructor_planning.mjs && node scripts/test_management_queries.mjs",
+    "test:management": "node scripts/test_management_queries.mjs",
     "test:planning:integration": "node scripts/test_planning_integration.mjs"
   },
   "dependencies": {
