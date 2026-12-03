@@ -1,9 +1,9 @@
 import type { ServerResponse } from 'node:http';
-import type { PlanningConfig } from './security';
-import { PlanningError, scopes, equal, hash, assertOrigin } from './security';
-import type { PlanningStore } from './store';
-import { json, body, fail } from './http';
-import type { Request } from './http';
+import type { PlanningConfig } from './security.js';
+import { PlanningError, scopes, equal, hash, assertOrigin } from './security.js';
+import type { PlanningStore } from './store.js';
+import { json, body, fail } from './http.js';
+import type { Request } from './http.js';
 
 function required(value: unknown, max = 2048): string {
     if (typeof value !== 'string' || !value || value.length > max) throw new PlanningError(400, 'Parâmetro OAuth inválido.');

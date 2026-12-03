@@ -1,5 +1,5 @@
-import { computeInstructorPlanning, mergePlanningIntervals, planningMinutes, planningTime, suggestInstructorRoutine } from './instructorPlanning';
-import type { PlanningBooking, PlanningBlock, PlanningSlot, RoutineWindow } from './instructorPlanning';
+import { computeInstructorPlanning, mergePlanningIntervals, planningMinutes, planningTime, suggestInstructorRoutine } from './instructorPlanning.js';
+import type { PlanningBooking, PlanningBlock, PlanningSlot, RoutineWindow } from './instructorPlanning.js';
 
 export interface PlanningTurn extends PlanningSlot { status:'disponivel'|'ocupado'|'simulado'; nome:string; motivo:string }
 export interface PlanningTurnDay { data:string; turnos:PlanningTurn[]; bloqueios:string[]; ocupacoes:PlanningBooking[] }

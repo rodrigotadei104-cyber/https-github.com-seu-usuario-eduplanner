@@ -1,8 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { PlanningError, assertOrigin, authenticateUser } from './security';
-import type { PlanningConfig } from './security';
-import type { PlanningStore } from './store';
-import { PlanningService, idSchema } from './service';
+import { PlanningError, assertOrigin, authenticateUser } from './security.js';
+import type { PlanningConfig } from './security.js';
+import type { PlanningStore } from './store.js';
+import { PlanningService, idSchema } from './service.js';
 import { z } from 'zod';
 
 export type Request = IncomingMessage & { body?: any };

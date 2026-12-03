@@ -1,14 +1,14 @@
 import { z } from 'zod';
-import { PlanningError, saoPauloNow, uuidPattern } from './security';
-import type { Actor, PlanningStore } from './store';
-import { parseInstructorPlanningData } from '../../utils/instructorPlanningData';
-import { suggestedWorkPeriods, protectedWorkBreaks } from '../../utils/instructorTurns';
-import { curriculumMinutes } from '../../utils/coursePlanning';
-import { suggestMultiInstructorCourseSchedule, validateMultiInstructorCourseSessions } from '../../utils/multiInstructorCoursePlanning';
-import type { MultiInstructorCoursePlanningInput } from '../../utils/multiInstructorCoursePlanning';
-import { localDateKey } from '../../utils/turmaChanges';
-import { shiftDateKey, validDateKey } from '../../utils/turmaReschedule';
-import { planningDates, validateRoutine } from '../../utils/instructorPlanning';
+import { PlanningError, saoPauloNow, uuidPattern } from './security.js';
+import type { Actor, PlanningStore } from './store.js';
+import { parseInstructorPlanningData } from '../../utils/instructorPlanningData.js';
+import { suggestedWorkPeriods, protectedWorkBreaks } from '../../utils/instructorTurns.js';
+import { curriculumMinutes } from '../../utils/coursePlanning.js';
+import { suggestMultiInstructorCourseSchedule, validateMultiInstructorCourseSessions } from '../../utils/multiInstructorCoursePlanning.js';
+import type { MultiInstructorCoursePlanningInput } from '../../utils/multiInstructorCoursePlanning.js';
+import { localDateKey } from '../../utils/turmaChanges.js';
+import { shiftDateKey, validDateKey } from '../../utils/turmaReschedule.js';
+import { planningDates, validateRoutine } from '../../utils/instructorPlanning.js';
 
 // PostgreSQL accepts UUIDs with legacy version bits as well as RFC-generated IDs.
 export const idSchema = z.string().regex(uuidPattern, 'Informe um identificador UUID válido.');

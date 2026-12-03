@@ -1,8 +1,8 @@
-import type { CatalogoCurso, DisciplinaCurso } from '../types';
-import type { PlanningBooking, PlanningBlock, RoutineWindow } from './instructorPlanning';
-import { planningMinutes, planningTime, planningDates } from './instructorPlanning';
-import { computeInstructorTurns } from './instructorTurns';
-import { validDateKey } from './turmaReschedule';
+import type { CatalogoCurso, DisciplinaCurso } from '../types.js';
+import type { PlanningBooking, PlanningBlock, RoutineWindow } from './instructorPlanning.js';
+import { planningMinutes, planningTime, planningDates } from './instructorPlanning.js';
+import { computeInstructorTurns } from './instructorTurns.js';
+import { validDateKey } from './turmaReschedule.js';
 
 export interface CourseSession { data: string; inicio: string; fim: string; disciplinaId: string }
 export interface CourseProposal {

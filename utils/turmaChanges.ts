@@ -1,4 +1,4 @@
-import type { Aula } from '../types';
+import type { Aula } from '../types.js';
 
 export type TurmaChangeKind = 'instrutor' | 'sala';
 export const localDateKey = (date: Date): string =>

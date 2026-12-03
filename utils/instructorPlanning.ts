@@ -1,5 +1,5 @@
-import { localDateKey } from './turmaChanges';
-import { validDateKey } from './turmaReschedule';
+import { localDateKey } from './turmaChanges.js';
+import { validDateKey } from './turmaReschedule.js';
 
 export interface RoutineWindow { dia: number; inicio: string; fim: string; descricao?: string }
 export interface PlanningBooking { id: string; data: string; inicio: string; fim: string; descricao: string; diaInteiro?: boolean; protegido?: boolean }

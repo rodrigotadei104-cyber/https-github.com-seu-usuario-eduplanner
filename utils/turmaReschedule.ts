@@ -1,5 +1,5 @@
-import type { Aula } from '../types';
-import { localDateKey } from './turmaChanges';
+import type { Aula } from '../types.js';
+import { localDateKey } from './turmaChanges.js';
 
 export interface TurmaDateChange { id: string; nova_data: string }
 export function validDateKey(value: string): boolean {

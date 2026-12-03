@@ -1,7 +1,7 @@
 import postgres from 'postgres';
 import { randomUUID } from 'node:crypto';
-import { PlanningError, hash, equal, opaqueToken, pkce, uuidPattern } from './security';
-import type { PlanningConfig } from './security';
+import { PlanningError, hash, equal, opaqueToken, pkce, uuidPattern } from './security.js';
+import type { PlanningConfig } from './security.js';
 
 export interface Actor { id: string; tenantId: string; role: string }
 type Query = any;

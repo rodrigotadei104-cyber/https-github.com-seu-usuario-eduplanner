@@ -1,9 +1,9 @@
-import type { CoursePlanningInput, CourseSession } from './coursePlanning';
-import { curriculumMinutes } from './coursePlanning';
-import type { PlanningBooking, PlanningBlock, RoutineWindow } from './instructorPlanning';
-import { planningDates, planningMinutes, planningTime } from './instructorPlanning';
-import { computeInstructorTurns } from './instructorTurns';
-import { validDateKey } from './turmaReschedule';
+import type { CoursePlanningInput, CourseSession } from './coursePlanning.js';
+import { curriculumMinutes } from './coursePlanning.js';
+import type { PlanningBooking, PlanningBlock, RoutineWindow } from './instructorPlanning.js';
+import { planningDates, planningMinutes, planningTime } from './instructorPlanning.js';
+import { computeInstructorTurns } from './instructorTurns.js';
+import { validDateKey } from './turmaReschedule.js';
 
 export interface CourseInstructorAvailability {
     id: string;

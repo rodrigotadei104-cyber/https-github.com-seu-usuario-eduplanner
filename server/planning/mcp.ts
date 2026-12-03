@@ -2,12 +2,12 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { NodeStreamableHTTPServerTransport } from '@modelcontextprotocol/node';
 import { z } from 'zod';
 import type { ServerResponse } from 'node:http';
-import type { PlanningConfig } from './security';
-import { PlanningError, assertOrigin } from './security';
-import type { PlanningStore } from './store';
-import { PlanningService, searchSchema, proposalSchema, idSchema } from './service';
-import { json, body, fail, publicError } from './http';
-import type { Request } from './http';
+import type { PlanningConfig } from './security.js';
+import { PlanningError, assertOrigin } from './security.js';
+import type { PlanningStore } from './store.js';
+import { PlanningService, searchSchema, proposalSchema, idSchema } from './service.js';
+import { json, body, fail, publicError } from './http.js';
+import type { Request } from './http.js';
 
 export function planningMcpServer(service: PlanningService, actorId: string, grantedScopes: string[]) {
     const server = new McpServer({ name: 'eduplanner-planejamento', version: '0.1.0' }, { instructions:

@@ -1,3 +1,3 @@
-import { planningConfig, planningStore } from '../server/planning/runtime';
-import { oauthHandler } from '../server/planning/oauth';
+import { planningConfig, planningStore } from '../server/planning/runtime.js';
+import { oauthHandler } from '../server/planning/oauth.js';
 export default oauthHandler(planningConfig, planningStore);

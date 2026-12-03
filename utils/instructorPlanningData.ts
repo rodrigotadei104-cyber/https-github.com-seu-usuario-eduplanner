@@ -1,6 +1,6 @@
-import { validateRoutine } from './instructorPlanning';
-import { validDateKey } from './turmaReschedule';
-import type { RoutineWindow, PlanningBooking, PlanningBlock } from './instructorPlanning';
+import { validateRoutine } from './instructorPlanning.js';
+import { validDateKey } from './turmaReschedule.js';
+import type { RoutineWindow, PlanningBooking, PlanningBlock } from './instructorPlanning.js';
 
 export interface InstructorRoutine { janelas: RoutineWindow[]; pausas: RoutineWindow[]; updated_at: string | null }
 export interface InstructorPlanningData {
