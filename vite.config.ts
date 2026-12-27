@@ -9,7 +9,14 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 3000,
       host: '0.0.0.0',
-      // Proxy removed - testing local optimized code
+      // O vite não executa as funções serverless de /api; em dev, encaminha para produção.
+      proxy: {
+        '/api': {
+          target: 'https://eduplanner-alpha.vercel.app',
+          changeOrigin: true,
+          secure: true,
+        },
+      },
     },
     plugins: [
       react(),
