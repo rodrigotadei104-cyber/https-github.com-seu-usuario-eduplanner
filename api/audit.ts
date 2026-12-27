@@ -1,12 +1,13 @@
 
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import { AI_MODELS } from '../server/aiModels.js';
 
 // Node.js runtime with increased timeout
 export const config = {
     maxDuration: 30, // Increased to 30s to allow for a more thorough analysis
 };
 
-const MODEL_NAME = 'gemini-2.0-flash'; // Using the latest, faster model
+const MODEL_NAME = AI_MODELS.audit; // centralizado em server/aiModels.ts
 
 export default async function handler(req: any, res: any) {
     // CORS

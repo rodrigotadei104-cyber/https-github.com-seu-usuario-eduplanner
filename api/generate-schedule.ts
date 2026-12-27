@@ -1,14 +1,15 @@
 
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import { AI_MODELS } from '../server/aiModels.js';
 
 // Node.js runtime with IAD1 region (via vercel.json)
 export const config = {
     maxDuration: 60, // Increased to 60s to allow full AI generation
 };
 
-// Models - Primary: Gemini 2.0 Flash (Stable), Fallback: Gemini 2.0 Flash Lite
-const PRIMARY_MODEL = 'gemini-2.0-flash';
-const FALLBACK_MODEL = 'gemini-2.0-flash-lite-001';
+// Modelos centralizados em server/aiModels.ts (gemini-2.0-flash foi descontinuado).
+const PRIMARY_MODEL = AI_MODELS.generateSchedule;
+const FALLBACK_MODEL = AI_MODELS.generateScheduleFallback;
 
 // Simple mock validation
 async function validateUser(req: any) {

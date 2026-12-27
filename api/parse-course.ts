@@ -1,11 +1,12 @@
 import { GoogleGenerativeAI, GoogleGenerativeAIAbortError } from '@google/generative-ai';
+import { AI_MODELS, PARSE_COURSE_FALLBACKS, isModelNotFoundError, discoverReplacementModel } from '../server/aiModels.js';
 
 // Node.js runtime, região IAD1 (via vercel.json). Mesma config do generate-schedule.
 export const config = {
     maxDuration: 60,
 };
 
-const PRIMARY_MODEL = 'gemini-3.5-flash-lite';
+const PRIMARY_MODEL = AI_MODELS.parseCourse;
 
 // ---------------------------------------------------------------------------
 // Helpers de normalização (rede de segurança caso a IA devolva formatos crus)
@@ -88,14 +89,14 @@ export default async function handler(req: any, res: any) {
 
         const genAI = new GoogleGenerativeAI(apiKey);
         // Extração de matriz não precisa do nível de raciocínio padrão do modelo.
-        const generationConfig = {
+        // thinkingLevel só existe na família Gemini 3; modelos anteriores rejeitam o campo.
+        const generationConfigFor = (nome: string) => ({
             responseMimeType: 'application/json',
-            thinkingConfig: { thinkingLevel: 'minimal' }
-        };
-        const model = genAI.getGenerativeModel({
-            model: PRIMARY_MODEL,
-            generationConfig
+            ...(nome.startsWith('gemini-3') ? { thinkingConfig: { thinkingLevel: 'minimal' } } : {})
         });
+        const gerar = (nome: string) => genAI
+            .getGenerativeModel({ model: nome, generationConfig: generationConfigFor(nome) })
+            .generateContent(parts, { timeout: 45000 });
 
         const prompt = `
 Você é um assistente do sistema EduPlanner. Sua tarefa é LER uma matriz curricular
@@ -133,7 +134,30 @@ ${temTexto ? `TEXTO DA MATRIZ:\n${text}` : 'A matriz está na imagem anexa.'}
             parts.push({ inlineData: { data: image.data, mimeType: image.mimeType } });
         }
 
-        const result = await model.generateContent(parts, { timeout: 45000 });
+        // Se o modelo principal sair de linha, tenta os reservas e, em último caso,
+        // descobre um modelo ativo na lista do Google (self-healing sem editar código).
+        let result: any = null;
+        const tentativas = [PRIMARY_MODEL, ...PARSE_COURSE_FALLBACKS];
+        for (const nome of tentativas) {
+            try {
+                result = await gerar(nome);
+                break;
+            } catch (err: any) {
+                if (!isModelNotFoundError(err)) throw err;
+                console.warn(`[parse-course] Modelo fora de linha: ${nome}`);
+            }
+        }
+        if (!result) {
+            const descoberto = await discoverReplacementModel(apiKey, tentativas);
+            if (!descoberto) {
+                return res.status(503).json({
+                    error: 'Importação com IA indisponível: o modelo de IA saiu de linha e nenhum substituto ativo foi encontrado. Avise o administrador.',
+                    code: 'AI_MODEL_UNAVAILABLE'
+                });
+            }
+            console.log(`[parse-course] Modelo substituto descoberto: ${descoberto}`);
+            result = await gerar(descoberto);
+        }
         const responseText = result.response.text();
         const cleaned = responseText.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
 
@@ -184,6 +208,12 @@ ${temTexto ? `TEXTO DA MATRIZ:\n${text}` : 'A matriz está na imagem anexa.'}
             return res.status(402).json({
                 error: 'Importação com IA indisponível: o serviço está sem créditos. Solicite ao administrador a regularização para continuar.',
                 code: 'AI_CREDITS_DEPLETED'
+            });
+        }
+        if (isModelNotFoundError(err)) {
+            return res.status(503).json({
+                error: 'Importação com IA indisponível: o modelo de IA saiu de linha. Tente novamente mais tarde e avise o administrador.',
+                code: 'AI_MODEL_UNAVAILABLE'
             });
         }
         return res.status(500).json({

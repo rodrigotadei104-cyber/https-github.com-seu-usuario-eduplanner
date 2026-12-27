@@ -1,4 +1,5 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import { AI_MODELS } from '../server/aiModels.js';
 
 export const config = {
     runtime: 'edge', // Usar Edge para ser mais rápido e evitar cold start de Node
@@ -19,7 +20,7 @@ export default async function handler(request: Request) {
 
         const genAI = new GoogleGenerativeAI(apiKey);
         // Testar exatamente o modelo que estamos tentando usar
-        const modelName = 'gemini-2.0-flash-exp';
+        const modelName = AI_MODELS.debugGemini;
         logs.push(`Initializing model: ${modelName}`);
 
         const model = genAI.getGenerativeModel({ model: modelName });
