@@ -1,5 +1,5 @@
 import { GoogleGenerativeAI, GoogleGenerativeAIAbortError } from '@google/generative-ai';
-import { AI_MODELS, PARSE_COURSE_FALLBACKS, isModelNotFoundError, discoverReplacementModel } from '../server/aiModels.js';
+import { AI_MODELS, isModelNotFoundError, isOverloadError, discoverReplacementModel } from '../server/aiModels.js';
 
 // Node.js runtime, região IAD1 (via vercel.json). Mesma config do generate-schedule.
 export const config = {
@@ -94,9 +94,9 @@ export default async function handler(req: any, res: any) {
             responseMimeType: 'application/json',
             ...(nome.startsWith('gemini-3') ? { thinkingConfig: { thinkingLevel: 'minimal' } } : {})
         });
-        const gerar = (nome: string) => genAI
+        const gerar = (nome: string, timeoutMs = 45000) => genAI
             .getGenerativeModel({ model: nome, generationConfig: generationConfigFor(nome) })
-            .generateContent(parts, { timeout: 45000 });
+            .generateContent(parts, { timeout: timeoutMs });
 
         const prompt = `
 Você é um assistente do sistema EduPlanner. Sua tarefa é LER uma matriz curricular
@@ -134,29 +134,30 @@ ${temTexto ? `TEXTO DA MATRIZ:\n${text}` : 'A matriz está na imagem anexa.'}
             parts.push({ inlineData: { data: image.data, mimeType: image.mimeType } });
         }
 
-        // Se o modelo principal sair de linha, tenta os reservas e, em último caso,
-        // descobre um modelo ativo na lista do Google (self-healing sem editar código).
-        let result: any = null;
-        const tentativas = [PRIMARY_MODEL, ...PARSE_COURSE_FALLBACKS];
-        for (const nome of tentativas) {
-            try {
-                result = await gerar(nome);
-                break;
-            } catch (err: any) {
-                if (!isModelNotFoundError(err)) throw err;
-                console.warn(`[parse-course] Modelo fora de linha: ${nome}`);
+        // Modelo fora de linha: descobre um substituto ativo na lista do Google.
+        // Sobrecarga passageira (503/429): tenta de novo uma vez após 3s.
+        let result: any;
+        try {
+            result = await gerar(PRIMARY_MODEL);
+        } catch (err: any) {
+            if (isModelNotFoundError(err)) {
+                console.warn(`[parse-course] Modelo fora de linha: ${PRIMARY_MODEL}`);
+                const descoberto = await discoverReplacementModel(apiKey, [PRIMARY_MODEL]);
+                if (!descoberto) {
+                    return res.status(503).json({
+                        error: 'Importação com IA indisponível: o modelo de IA saiu de linha e nenhum substituto ativo foi encontrado. Avise o administrador.',
+                        code: 'AI_MODEL_UNAVAILABLE'
+                    });
+                }
+                console.log(`[parse-course] Modelo substituto descoberto: ${descoberto}`);
+                result = await gerar(descoberto, 30000);
+            } else if (isOverloadError(err)) {
+                console.warn('[parse-course] IA sobrecarregada; nova tentativa em 3s.');
+                await new Promise(r => setTimeout(r, 3000));
+                result = await gerar(PRIMARY_MODEL, 30000);
+            } else {
+                throw err;
             }
-        }
-        if (!result) {
-            const descoberto = await discoverReplacementModel(apiKey, tentativas);
-            if (!descoberto) {
-                return res.status(503).json({
-                    error: 'Importação com IA indisponível: o modelo de IA saiu de linha e nenhum substituto ativo foi encontrado. Avise o administrador.',
-                    code: 'AI_MODEL_UNAVAILABLE'
-                });
-            }
-            console.log(`[parse-course] Modelo substituto descoberto: ${descoberto}`);
-            result = await gerar(descoberto);
         }
         const responseText = result.response.text();
         const cleaned = responseText.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
@@ -208,6 +209,12 @@ ${temTexto ? `TEXTO DA MATRIZ:\n${text}` : 'A matriz está na imagem anexa.'}
             return res.status(402).json({
                 error: 'Importação com IA indisponível: o serviço está sem créditos. Solicite ao administrador a regularização para continuar.',
                 code: 'AI_CREDITS_DEPLETED'
+            });
+        }
+        if (isOverloadError(err)) {
+            return res.status(503).json({
+                error: 'A IA está sobrecarregada no momento (muita gente usando). Aguarde alguns instantes e tente novamente; nenhum curso foi salvo.',
+                code: 'AI_OVERLOADED'
             });
         }
         if (isModelNotFoundError(err)) {

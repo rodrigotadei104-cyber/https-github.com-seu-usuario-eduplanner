@@ -1,22 +1,28 @@
 // Nomes de modelo Gemini centralizados por função.
-// 2026-12-27: gemini-2.0-flash foi descontinuado pelo Google; a própria API
-// recomendou gemini-3.8-flash como substituto (confirmado em produção no /api/audit).
+// 2026-12-27: gemini-2.0-flash foi descontinuado. O substituto gemini-3.8-flash
+// (recomendado pela mensagem de erro do Google) mostrou-se instável na prática:
+// chamadas penduradas até estourar o limite da função (504) e sobrecarga (503).
+// gemini-3.5-flash-lite é o modelo verificado em produção nesta data (texto e imagem).
 export const AI_MODELS = {
     parseCourse: 'gemini-3.5-flash-lite',
-    generateSchedule: 'gemini-3.8-flash',
-    generateScheduleFallback: 'gemini-3.5-flash-lite',
-    audit: 'gemini-3.8-flash',
-    debugGemini: 'gemini-3.8-flash',
+    generateSchedule: 'gemini-3.5-flash-lite',
+    audit: 'gemini-3.5-flash-lite',
+    debugGemini: 'gemini-3.5-flash-lite',
 } as const;
-
-// Reservas da importação de matrizes, na ordem de tentativa.
-export const PARSE_COURSE_FALLBACKS = ['gemini-3.8-flash'];
 
 export function isModelNotFoundError(err: any): boolean {
     const msg = String(err?.message || '');
     return err?.status === 404
         || /\[404[^\]]*\]/i.test(msg)
         || /no longer available|is not found for API version|model.*not found/i.test(msg);
+}
+
+// Sobrecarga passageira do Google (503 "high demand" / 429 quota): vale tentar de novo.
+export function isOverloadError(err: any): boolean {
+    const msg = String(err?.message || '');
+    return err?.status === 503
+        || err?.status === 429
+        || /\[503[^\]]*\]|\[429[^\]]*\]|high demand|Resource has been exhausted/i.test(msg);
 }
 
 // Consulta os modelos ativos do Google e escolhe um substituto adequado quando

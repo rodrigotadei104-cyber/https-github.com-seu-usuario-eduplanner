@@ -9,7 +9,6 @@ export const config = {
 
 // Modelos centralizados em server/aiModels.ts (gemini-2.0-flash foi descontinuado).
 const PRIMARY_MODEL = AI_MODELS.generateSchedule;
-const FALLBACK_MODEL = AI_MODELS.generateScheduleFallback;
 
 // Simple mock validation
 async function validateUser(req: any) {
@@ -231,10 +230,11 @@ ${guidelines || 'Siga a ordem pedagógica e maximize o aprendizado.'}
             try {
                 // EXCLUSIVE: Using only Primary Model (Gemini 2.0) as requested
                 console.log(`[Generate] Using Primary: ${PRIMARY_MODEL}`);
-                const model = genAI.getGenerativeModel({
-                    model: PRIMARY_MODEL,
-                    generationConfig: { responseMimeType: "application/json" }
-                });
+                // thinkingLevel minimal mantém a resposta dentro do limite de 60s da função;
+                // o validador matemático + rodadas de correção compensam o raciocínio reduzido.
+                // (thinkingConfig ainda não está tipado no SDK 0.24; por isso a config vai em variável.)
+                const generationConfig = { responseMimeType: "application/json", thinkingConfig: { thinkingLevel: "minimal" } };
+                const model = genAI.getGenerativeModel({ model: PRIMARY_MODEL, generationConfig });
                 result = await Promise.race([model.generateContent(currentPrompt), timeoutPromise]);
             } catch (error: any) {
                 console.error(`[Generate] Primary Failed: ${error.message}`);

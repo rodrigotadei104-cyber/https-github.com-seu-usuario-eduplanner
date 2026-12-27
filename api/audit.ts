@@ -69,13 +69,14 @@ export default async function handler(req: any, res: any) {
             }
         `.trim();
 
-        const model = genAI.getGenerativeModel({
-            model: MODEL_NAME,
-            generationConfig: {
-                responseMimeType: "application/json",
-                temperature: 0.1 // Lower temperature for more consistent auditing
-            }
-        });
+        // Limite da função é 30s; raciocínio mínimo evita estourar o tempo.
+        // (thinkingConfig ainda não está tipado no SDK 0.24; por isso a config vai em variável.)
+        const generationConfig = {
+            responseMimeType: "application/json",
+            temperature: 0.1, // Lower temperature for more consistent auditing
+            thinkingConfig: { thinkingLevel: "minimal" }
+        };
+        const model = genAI.getGenerativeModel({ model: MODEL_NAME, generationConfig });
 
         // Set a local timeout for the fetch call to Gemini itself
         const result: any = await model.generateContent(prompt).catch((e: any) => {
