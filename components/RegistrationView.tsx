@@ -720,6 +720,14 @@ export const RegistrationView: React.FC = () => {
 
                                         {canManage && (
                                             <td className="px-6 py-4 text-right">
+                                                <div className="flex items-center justify-end gap-1">
+                                                    <button
+                                                        onClick={() => handleEdit(item, 'instrutores')}
+                                                        disabled={isActionLoading}
+                                                        className="text-blue-600 hover:text-blue-800 text-[10px] font-black uppercase tracking-widest px-2 py-1 rounded hover:bg-blue-50 transition-colors disabled:opacity-30"
+                                                    >
+                                                        Editar
+                                                    </button>
                                                     <button
                                                         onClick={() => handleDelete(item.id, 'instrutor')}
                                                         disabled={isActionLoading}
@@ -727,6 +735,7 @@ export const RegistrationView: React.FC = () => {
                                                     >
                                                         Excluir
                                                     </button>
+                                                </div>
                                             </td>
                                         )}
                                     </tr>
