@@ -12,7 +12,7 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ currentView, onChangeView, onNewClass, onOpenSettings, isOpen }) => {
-    const { logout, userProfile, users } = useSchedule();
+    const { logout, userProfile, users, myInstrutorId } = useSchedule();
     const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
     const tenantName = users.find(u => u.id === userProfile.id)?.tenantName || 'Araraquara - SP';
@@ -114,6 +114,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentView, onChangeView, onN
                         <NavItem view="fechamento" label="Fechamento (5/25)" />
                         <NavItem view="jovem-aprendiz" label="Jovem Aprendiz" />
                         <NavItem view="catalog" label="Catálogo Base" />
+                        {(isAdmin || isEditor || myInstrutorId) && (
+                            <NavItem view="habilitacoes" label="Habilitações" />
+                        )}
                         <NavItem view="registrations" label="Cadastros Rápidos" />
                         
                         {isAdmin && (

@@ -28,6 +28,7 @@ import { MapaInstrutoresView } from './components/MapaInstrutoresView';
 import { TurmasView } from './components/TurmasView';
 import { FechamentoView } from './components/FechamentoView';
 import { CatalogoView } from './components/CatalogoView';
+import { HabilitacoesView } from './components/HabilitacoesView';
 import { CalendarioInstitucionalView } from './components/CalendarioInstitucionalView';
 import { JovemAprendizView } from './components/JovemAprendizView';
 import { DisponibilidadeInstrutorModal } from './components/DisponibilidadeInstrutorModal';
@@ -50,6 +51,7 @@ const App: React.FC = () => {
         filters,
         setFilters,
         userProfile,
+        myInstrutorId,
         notification,
         closeNotification
     } = useSchedule();
@@ -231,6 +233,7 @@ const App: React.FC = () => {
         if (viewMode === 'turmas') return 'Turmas';
         if (viewMode === 'fechamento') return 'Fechamento (5/25)';
         if (viewMode === 'catalog') return 'Catálogo Base';
+        if (viewMode === 'habilitacoes') return 'Habilitações de Instrutores';
         if (viewMode === 'calendar') return 'Calendário Instit.';
         if (viewMode === 'jovem-aprendiz') return 'Jovem Aprendiz';
         if (viewMode === 'privacy') return 'Políticas de Privacidade';
@@ -244,7 +247,7 @@ const App: React.FC = () => {
         window.print();
     };
 
-    const showNavControls = viewMode !== 'registrations' && viewMode !== 'admin' && viewMode !== 'room-map' && viewMode !== 'instructor-map' && viewMode !== 'turmas' && viewMode !== 'fechamento' && viewMode !== 'catalog' && viewMode !== 'calendar' && viewMode !== 'jovem-aprendiz';
+    const showNavControls = viewMode !== 'registrations' && viewMode !== 'admin' && viewMode !== 'room-map' && viewMode !== 'instructor-map' && viewMode !== 'turmas' && viewMode !== 'fechamento' && viewMode !== 'catalog' && viewMode !== 'calendar' && viewMode !== 'jovem-aprendiz' && viewMode !== 'habilitacoes';
     const showSearchBar = showNavControls && viewMode !== 'dashboard'; // Hide search in dashboard
 
     const handleExportMonth = async () => {
@@ -308,6 +311,9 @@ const App: React.FC = () => {
             case 'catalog': // Nova Arquitetura
                 if (!isAdmin) return <AccessDenied onNavigateBack={() => setViewMode('dashboard')} />;
                 return <CatalogoView />;
+            case 'habilitacoes': // Cadastro informativo de habilidades (admin/editor ou instrutor vinculado)
+                if (!isAdmin && !isEditor && !myInstrutorId) return <AccessDenied onNavigateBack={() => setViewMode('dashboard')} />;
+                return <HabilitacoesView />;
             case 'calendar': // Nova Arquitetura
                 if (!isAdmin) return <AccessDenied onNavigateBack={() => setViewMode('dashboard')} />;
                 return <CalendarioInstitucionalView />;

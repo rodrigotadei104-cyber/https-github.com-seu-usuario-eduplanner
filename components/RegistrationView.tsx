@@ -21,7 +21,8 @@ export const RegistrationView: React.FC = () => {
         cursos, addCurso, updateCurso, deleteCurso,
         materias, addMateria, deleteMateria,
         eventos, addEvento, updateEvento, replaceEventos, deleteEvento, deleteEventos,
-        userProfile, canManageRegistrations, isActionLoading
+        userProfile, canManageRegistrations, isActionLoading,
+        users, updateInstrutor
     } = useSchedule();
 
     const [activeTab, setActiveTab] = useState<Tab>('instrutores');
@@ -42,6 +43,7 @@ export const RegistrationView: React.FC = () => {
         nome: '',
         email: '',
         telefone: '',
+        userId: '',
         cargaHoraria: '',
         cor: '#3b82f6',
         cursoId: '',
@@ -136,6 +138,7 @@ export const RegistrationView: React.FC = () => {
             nome: '',
             email: '',
             telefone: '',
+            userId: '',
             cargaHoraria: '',
             cor: '#3b82f6',
             cursoId: '',
@@ -158,6 +161,7 @@ export const RegistrationView: React.FC = () => {
             nome: item.nome,
             email: item.email || '',
             telefone: item.telefone || '',
+            userId: item.userId || '',
             cargaHoraria: item.cargaHoraria || '',
             cor: item.cor || '#3b82f6',
             cursoId: item.cursoId || '',
@@ -220,14 +224,22 @@ export const RegistrationView: React.FC = () => {
                     await updateEvento(editingItem.id, eventPayload);
                 }
             }
-            // Add others if needed
+            else if (activeTab === 'instrutores') {
+                await updateInstrutor(editingItem.id, {
+                    nome: formData.nome,
+                    email: formData.email,
+                    telefone: formData.telefone,
+                    userId: formData.userId || undefined
+                });
+            }
             setEditingItem(null);
         } else {
             if (activeTab === 'instrutores') {
                 addInstrutor({
                     nome: formData.nome,
                     email: formData.email,
-                    telefone: formData.telefone
+                    telefone: formData.telefone,
+                    userId: formData.userId || undefined
                 });
             } else if (activeTab === 'cursos') {
                 addCurso({
@@ -410,6 +422,25 @@ export const RegistrationView: React.FC = () => {
                                                     onChange={(e) => setFormData({ ...formData, telefone: e.target.value })}
                                                     disabled={isActionLoading}
                                                 />
+                                            </div>
+                                            <div className="md:col-span-2">
+                                                <label className="block text-sm font-medium text-gray-700 mb-1 dark:text-gray-300">
+                                                    Vincular login do instrutor
+                                                </label>
+                                                <select
+                                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition dark:bg-slate-800 dark:border-slate-600 dark:text-white disabled:opacity-50"
+                                                    value={formData.userId}
+                                                    onChange={(e) => setFormData({ ...formData, userId: e.target.value })}
+                                                    disabled={isActionLoading || isReadOnly}
+                                                >
+                                                    <option value="">Sem vínculo (instrutor não edita as próprias habilitações)</option>
+                                                    {users.map(u => (
+                                                        <option key={u.id} value={u.id}>{u.name} — {u.email}</option>
+                                                    ))}
+                                                </select>
+                                                <p className="text-xs text-gray-400 mt-1">
+                                                    Com o vínculo, o instrutor entra com o próprio login e marca em <strong>Habilitações</strong> os cursos/disciplinas que pode lecionar.
+                                                </p>
                                             </div>
                                         </>
                                     )}

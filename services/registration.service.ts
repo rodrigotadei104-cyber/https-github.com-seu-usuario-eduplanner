@@ -22,6 +22,7 @@ export interface InstrutorInput {
     nome: string;
     email?: string;
     telefone?: string;
+    user_id?: string | null; // Vínculo com a conta de login (admin/editor)
 }
 
 export const instrutorService = {

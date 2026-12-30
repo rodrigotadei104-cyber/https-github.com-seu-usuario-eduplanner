@@ -9,7 +9,8 @@ export type Action =
     | 'CREATE_CLASS' | 'EDIT_CLASS' | 'CANCEL_CLASS' | 'DELETE_CLASS'
     | 'CREATE_USER' | 'EDIT_USER' | 'DEACTIVATE_USER'
     | 'VIEW_LOGS'
-    | 'MANAGE_REGISTRATIONS';
+    | 'MANAGE_REGISTRATIONS'
+    | 'MANAGE_HABILITACOES';
 
 /**
  * Matriz de permissões conforme requisitos aprovados
@@ -25,7 +26,8 @@ const PERMISSION_MATRIX: Record<UserRole, Partial<Record<Action, boolean>>> = {
         EDIT_USER: true,
         DEACTIVATE_USER: true,
         VIEW_LOGS: true,           // SOMENTE Admin
-        MANAGE_REGISTRATIONS: true
+        MANAGE_REGISTRATIONS: true,
+        MANAGE_HABILITACOES: true
     },
     editor: {
         CREATE_CLASS: true,
@@ -36,7 +38,8 @@ const PERMISSION_MATRIX: Record<UserRole, Partial<Record<Action, boolean>>> = {
         EDIT_USER: false,
         DEACTIVATE_USER: false,
         VIEW_LOGS: false,
-        MANAGE_REGISTRATIONS: true
+        MANAGE_REGISTRATIONS: true,
+        MANAGE_HABILITACOES: true
     },
     viewer: {
         CREATE_CLASS: false,       // Viewer é READ-ONLY
@@ -47,7 +50,8 @@ const PERMISSION_MATRIX: Record<UserRole, Partial<Record<Action, boolean>>> = {
         EDIT_USER: false,
         DEACTIVATE_USER: false,
         VIEW_LOGS: false,
-        MANAGE_REGISTRATIONS: false
+        MANAGE_REGISTRATIONS: false,
+        MANAGE_HABILITACOES: false  // Viewer só edita se for o instrutor vinculado (RLS)
     }
 };
 
@@ -139,6 +143,13 @@ export const permissionService = {
     },
 
     canManageRegistrations(): boolean {
+        return currentUserRole === 'admin' || currentUserRole === 'editor';
+    },
+
+    // Habilitações: admin/editor gerenciam qualquer instrutor. O instrutor
+    // vinculado ao próprio login também pode (inclusive viewer) — a trava real
+    // é o RLS; aqui é só orientação de UI para o caso admin/editor.
+    canManageHabilitacoes(): boolean {
         return currentUserRole === 'admin' || currentUserRole === 'editor';
     },
 

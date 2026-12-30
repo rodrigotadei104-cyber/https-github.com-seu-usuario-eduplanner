@@ -97,6 +97,7 @@ interface ScheduleContextType {
 
   // Actions - Registrations
   addInstrutor: (data: Omit<Instrutor, 'id' | 'tenantId'>) => void;
+  updateInstrutor: (id: string, data: Partial<Omit<Instrutor, 'id' | 'tenantId'>>) => void;
   deleteInstrutor: (id: string) => void;
   addCurso: (data: Omit<Curso, 'id' | 'tenantId'>) => void;
   updateCurso: (id: string, data: Partial<Curso>) => void;
@@ -126,6 +127,7 @@ interface ScheduleContextType {
   // User Profile
   userProfile: UserProfileState;
   updateUserProfile: (profile: UserProfileState) => void;
+  myInstrutorId: string | null; // Instrutor vinculado ao login atual (null se não vinculado)
   appSettings: AppSettings;
   updateAppSettings: (settings: AppSettings) => void;
 
@@ -293,7 +295,8 @@ export const ScheduleProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         tenantId: i.tenant_id,
         nome: i.nome,
         email: i.email,
-        telefone: i.telefone
+        telefone: i.telefone,
+        userId: i.user_id
       })));
 
       setCursos(cursosData.map((c: any) => ({
@@ -780,7 +783,7 @@ export const ScheduleProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const addInstrutor = useCallback(async (data: Omit<Instrutor, 'id' | 'tenantId'>) => {
     try {
       setIsActionLoading(true);
-      const result = await instrutorService.create({ nome: data.nome, email: data.email, telefone: data.telefone });
+      const result = await instrutorService.create({ nome: data.nome, email: data.email, telefone: data.telefone, user_id: data.userId ?? null });
       if (result.success) {
         await loadAllData();
         showNotification('Instrutor cadastrado com sucesso!', 'success');
@@ -799,6 +802,26 @@ export const ScheduleProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       showNotification('Instrutor removido.', 'success');
     } else {
       showNotification(result.error || 'Erro.', 'error');
+    }
+  }, [loadAllData, showNotification]);
+
+  const updateInstrutor = useCallback(async (id: string, data: Partial<Omit<Instrutor, 'id' | 'tenantId'>>) => {
+    setIsActionLoading(true);
+    try {
+      const payload: any = {};
+      if (data.nome !== undefined) payload.nome = data.nome;
+      if (data.email !== undefined) payload.email = data.email;
+      if (data.telefone !== undefined) payload.telefone = data.telefone;
+      if (data.userId !== undefined) payload.user_id = data.userId || null;
+      const result = await instrutorService.update(id, payload);
+      if (result.success) {
+        await loadAllData();
+        showNotification('Instrutor atualizado.', 'success');
+      } else {
+        showNotification(result.error || 'Erro ao atualizar instrutor.', 'error');
+      }
+    } finally {
+      setIsActionLoading(false);
     }
   }, [loadAllData, showNotification]);
 
@@ -1178,6 +1201,7 @@ export const ScheduleProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         deleteAulasTurma,
 
         addInstrutor,
+        updateInstrutor,
         deleteInstrutor,
         addCurso,
         updateCurso,
@@ -1203,6 +1227,7 @@ export const ScheduleProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
         userProfile,
         updateUserProfile,
+        myInstrutorId: instrutores.find(i => i.userId === userProfile.id)?.id ?? null,
         appSettings,
         updateAppSettings,
 
@@ -1222,7 +1247,7 @@ export const ScheduleProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         aulas, instrutores, cursos, materias, users, systemLogs, eventos, feriadosSet, feriados, datasBloqueadasSet, datasBloqueadas,
         filteredAulas, currentDate, viewMode, filters,
         addAula, updateAula, addAulaPrograma, deleteAula, deleteAulaPrograma, deleteAulasTurma,
-        addInstrutor, deleteInstrutor, addCurso, updateCurso, deleteCurso, addMateria, deleteMateria,
+        addInstrutor, updateInstrutor, deleteInstrutor, addCurso, updateCurso, deleteCurso, addMateria, deleteMateria,
         addEvento, updateEvento, replaceEventos, deleteEvento, deleteEventos,
         createUser, updateUserStatus, updateUserRole, resendInvitation, acceptInvitation, deleteUser, setTestPassword,
         stats,

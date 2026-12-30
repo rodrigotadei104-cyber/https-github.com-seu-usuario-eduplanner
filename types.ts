@@ -103,6 +103,25 @@ export interface Instrutor {
   nome: string;
   email?: string;
   telefone?: string;
+  userId?: string; // Vínculo com a conta de login (public.users)
+}
+
+// Habilitação de um instrutor para um curso do catálogo novo.
+// todasDisciplinas = true -> curso inteiro; false -> apenas disciplinasIds.
+export interface InstrutorHabilitacao {
+  id: string;
+  tenantId: string;
+  instrutorId: string;
+  cursoId: string;
+  todasDisciplinas: boolean;
+  disciplinasIds: string[];
+}
+
+// Payload de gravação (substitui o conjunto de habilitações do instrutor).
+export interface HabilitacaoCursoInput {
+  cursoId: string;
+  todasDisciplinas: boolean;
+  disciplinasIds: string[];
 }
 
 export interface Curso {
@@ -140,7 +159,7 @@ export interface Evento {
   status: EventStatus;
 }
 
-export type ViewMode = 'dashboard' | 'daily' | 'monthly' | 'annual' | 'registrations' | 'admin' | 'room-map' | 'instructor-map' | 'turmas' | 'fechamento' | 'catalog' | 'calendar' | 'jovem-aprendiz' | 'privacy' | 'terms' | 'about' | 'settings';
+export type ViewMode = 'dashboard' | 'daily' | 'monthly' | 'annual' | 'registrations' | 'admin' | 'room-map' | 'instructor-map' | 'turmas' | 'fechamento' | 'catalog' | 'calendar' | 'jovem-aprendiz' | 'habilitacoes' | 'privacy' | 'terms' | 'about' | 'settings';
 
 export interface FilterState {
   search: string;
