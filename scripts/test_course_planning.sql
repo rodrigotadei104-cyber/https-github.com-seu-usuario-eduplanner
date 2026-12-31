@@ -18,6 +18,20 @@ insert into public.catalogo_cursos values('80000000-0000-0000-0000-000000000001'
 ('80000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002','Curso outra unidade',4,'50',true);
 insert into public.disciplinas_curso values('81000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','80000000-0000-0000-0000-000000000001','Teoria',2,'teorica',1),
 ('81000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','80000000-0000-0000-0000-000000000001','Prática',2,'pratica',2);
+-- Habilitações de instrutor (fixture): curso inteiro, subconjunto e linha de outra unidade.
+create table public.instrutor_habilitacoes(id uuid primary key,tenant_id uuid,instrutor_id uuid,curso_id uuid,todas_disciplinas boolean default true);
+create table public.instrutor_habilitacao_disciplinas(id uuid primary key,tenant_id uuid,habilitacao_id uuid,instrutor_id uuid,disciplina_id uuid);
+grant select on public.instrutor_habilitacoes,public.instrutor_habilitacao_disciplinas to authenticated;
+alter table public.instrutor_habilitacoes enable row level security;
+alter table public.instrutor_habilitacao_disciplinas enable row level security;
+create policy tenant on public.instrutor_habilitacoes to authenticated using(tenant_id=(select tenant_id from public.users where id=auth.uid()));
+create policy tenant on public.instrutor_habilitacao_disciplinas to authenticated using(tenant_id=(select tenant_id from public.users where id=auth.uid()));
+insert into public.instrutor_habilitacoes values
+('83000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','80000000-0000-0000-0000-000000000001',true),
+('83000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000002','80000000-0000-0000-0000-000000000001',false),
+('83000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000003','80000000-0000-0000-0000-000000000002',true);
+insert into public.instrutor_habilitacao_disciplinas values
+('84000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','83000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000002','81000000-0000-0000-0000-000000000001');
 -- Use a future dynamic day, regardless of the machine's date.
 create function pg_temp.course_request() returns jsonb language sql as $$ select jsonb_build_object(
 'id','82000000-0000-0000-0000-000000000001','curso','80000000-0000-0000-0000-000000000001','instrutor','20000000-0000-0000-0000-000000000002','numero','NOVA-40','sala','Sala Teste',

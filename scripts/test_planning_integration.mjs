@@ -141,10 +141,11 @@ try {
     const initialized = await rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'local-integration-test', version: '1' } });
     assert.equal(initialized.status, 200); assert.equal(initialized.data.result.serverInfo.name, 'eduplanner-planejamento');
     assert.equal((await rpc('tools/list', {}, token, 'https://attacker.invalid')).status, 403);
-    const listed = await rpc('tools/list'); assert.equal(listed.status, 200); assert.equal(listed.data.result.tools.length, 14);
+    const listed = await rpc('tools/list'); assert.equal(listed.status, 200); assert.equal(listed.data.result.tools.length, 15);
     assert.ok(!listed.data.result.tools.some(t => /confirm|criar|sql|execut/i.test(t.name)));
     const managementNames = ['consultar_disponibilidade_instrutor', 'consultar_agenda_instrutor', 'listar_turmas', 'consultar_disponibilidade_sala',
-        'consultar_ferias_instrutores', 'consultar_carga_horaria_instrutor', 'consultar_conflitos_cronograma', 'consultar_ocupacao_semanal', 'consultar_indicadores_unidade'];
+        'consultar_ferias_instrutores', 'consultar_carga_horaria_instrutor', 'consultar_conflitos_cronograma', 'consultar_ocupacao_semanal', 'consultar_indicadores_unidade',
+        'consultar_habilitacoes_instrutor'];
     assert.ok(managementNames.every(n => listed.data.result.tools.some(t => t.name === n && t.annotations?.readOnlyHint === true)));
     const courses = await rpc('tools/call', { name: 'buscar_cursos', arguments: {} });
     assert.ok(courses.data.result.structuredContent.cursos.every(c => c.id !== '80000000-0000-0000-0000-000000000002'));
@@ -263,6 +264,20 @@ try {
     assert.ok(agenda.feriados.some(f => f.data === later(47)));
     assert.equal((await mgmt('consultar_agenda_instrutor', { instrutorId: gest1, de: pastDe, ate: pastAte })).structuredContent.resumo.totalAulas, 0);
 
+    const hab = (await mgmt('consultar_habilitacoes_instrutor', {})).structuredContent;
+    assert.equal(hab.instrutores.length, 2, 'Habilitações de outra unidade não podem aparecer');
+    const habOne = hab.instrutores.find(i => i.instrutorId === one);
+    assert.equal(habOne.cursos[0].cursoInteiro, true);
+    assert.deepEqual(habOne.cursos[0].disciplinas, []);
+    const habTwo = hab.instrutores.find(i => i.instrutorId === two);
+    assert.equal(habTwo.cursos[0].cursoInteiro, false);
+    assert.deepEqual(habTwo.cursos[0].disciplinas, ['Teoria']);
+    const habFiltered = (await mgmt('consultar_habilitacoes_instrutor', { instrutorId: two })).structuredContent;
+    assert.equal(habFiltered.instrutores.length, 1);
+    assert.deepEqual(habFiltered.instrutores[0].cursos[0].disciplinas, ['Teoria']);
+    assert.equal((await mgmt('consultar_habilitacoes_instrutor', { instrutorId: '20000000-0000-0000-0000-000000000003' })).isError, true, 'Instrutor de outra unidade');
+    assert.equal((await mgmt('consultar_habilitacoes_instrutor', {}, mgmtViewerToken)).structuredContent.instrutores.length, 2, 'Viewer com planning:read consulta habilitações');
+
     const turmasGestao = (await mgmt('listar_turmas', { busca: 'GESTAO' })).structuredContent;
     assert.equal(turmasGestao.turmas.length, 2, 'A turma de outra unidade não pode aparecer');
     const gestao1 = turmasGestao.turmas.find(t => t.numero === 'GESTAO-1');
@@ -330,7 +345,7 @@ try {
     assert.equal((await mgmt('consultar_indicadores_unidade', periodoGestao, mgmtViewerToken)).isError, undefined);
     assert.equal((await mgmt('listar_turmas', { busca: 'GESTAO' }, mgmtRestrictedToken)).isError, undefined);
     assert.equal((await mgmt('propor_cronograma', args, mgmtRestrictedToken)).isError, true);
-    console.log('OK: HTTP → OAuth PKCE → MCP oficial → RLS → proposta 40h → aprovação autenticada → turma/aulas/auditoria; replay, revogação, isolamento, viewer, conflito novo, rollback integral, repetição e concorrência. Gestão: 9 ferramentas somente leitura com disponibilidade, agenda, turmas, sala, férias, carga, conflitos, ocupação e indicadores sob RLS. Auth externo simulado; nenhum acesso à produção.');
+    console.log('OK: HTTP → OAuth PKCE → MCP oficial → RLS → proposta 40h → aprovação autenticada → turma/aulas/auditoria; replay, revogação, isolamento, viewer, conflito novo, rollback integral, repetição e concorrência. Gestão: 10 ferramentas somente leitura com disponibilidade, agenda, turmas, sala, férias, carga, conflitos, ocupação, indicadores e habilitações sob RLS. Auth externo simulado; nenhum acesso à produção.');
     if (process.argv.includes('--serve')) {
         const review = await service.propose(adminId, { ...args, numero: 'LOCAL-REVIEW', sala: 'Sala de revisão local', procurarAPartir: later(90), terminarAte: later(120) });
         const built = await build({ stdin: { contents: "import React from 'react'; import {createRoot} from 'react-dom/client'; import App from './components/PlanningIntegrationApp'; createRoot(document.getElementById('root')).render(<><div style={{background:'#fef3c7',padding:4,textAlign:'center',position:'fixed',top:0,left:0,right:0,zIndex:50}}>Validação local · dados fictícios · sem acesso à produção</div><App/></>);", resolveDir: process.cwd(), loader: 'tsx' },

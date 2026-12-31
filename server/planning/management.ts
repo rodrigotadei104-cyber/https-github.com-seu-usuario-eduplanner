@@ -27,6 +27,7 @@ export const cargaHorariaSchema = z.object({ instrutorId: idSchema.optional(), .
 export const conflitosSchema = z.object({ ...periodFields, instrutorId: idSchema.optional(), sala: z.string().trim().min(1).max(160).optional() }).strict();
 export const ocupacaoSemanalSchema = z.object({ ...periodFields, instrutorId: idSchema.optional() }).strict();
 export const indicadoresSchema = z.object({ ...periodFields }).strict();
+export const habilitacoesSchema = z.object({ instrutorId: idSchema.optional() }).strict();
 
 export class ManagementService {
     constructor(readonly store: PlanningStore, private clock = () => new Date()) {}
@@ -390,6 +391,31 @@ export class ManagementService {
                 instrutores: { ativos: people.ativos, comAulasNoPeriodo: totals.instrutoresComAulas },
                 rankings: { instrutores: topInstrutores, cursos: topCursos.map((r: any) => ({ ...r, minutos: Number(r.minutos ?? 0), horasAula: roundHours(Number(r.horasAula ?? 0)) })) },
                 calendario: { feriados: calendar.feriados.length, bloqueios: calendar.bloqueios.length, eventos: events.total, ferias: events.ferias } };
+        });
+    }
+    async habilitacoes(actorId: string, raw: unknown) {
+        const args = habilitacoesSchema.parse(raw);
+        return this.store.read(actorId, async (tx, actor) => {
+            if (args.instrutorId) await this.instructor(tx, actor, args.instrutorId);
+            const rows = await tx`select i.id "instrutorId", i.nome instrutor,
+                cc.id "cursoId", cc.nome_curso curso, h.todas_disciplinas "cursoInteiro",
+                coalesce(jsonb_agg(d.nome_disciplina order by d.nome_disciplina) filter (where d.id is not null), '[]'::jsonb) disciplinas
+                from public.instrutor_habilitacoes h
+                join public.instrutores i on i.id=h.instrutor_id and i.tenant_id=${actor.tenantId}::uuid and i.active is not false
+                join public.catalogo_cursos cc on cc.id=h.curso_id
+                left join public.instrutor_habilitacao_disciplinas hd on hd.habilitacao_id=h.id
+                left join public.disciplinas_curso d on d.id=hd.disciplina_id
+                where h.tenant_id=${actor.tenantId}::uuid
+                and (${args.instrutorId ?? null}::uuid is null or i.id=${args.instrutorId ?? null}::uuid)
+                group by i.id,i.nome,cc.id,cc.nome_curso,h.todas_disciplinas
+                order by i.nome,cc.nome_curso limit 1000`;
+            const porInstrutor = new Map<string, any>();
+            for (const r of rows) {
+                if (!porInstrutor.has(r.instrutorId)) porInstrutor.set(r.instrutorId, { instrutorId: r.instrutorId, instrutor: r.instrutor, cursos: [] });
+                porInstrutor.get(r.instrutorId).cursos.push({ cursoId: r.cursoId, curso: r.curso, cursoInteiro: r.cursoInteiro, disciplinas: r.cursoInteiro ? [] : r.disciplinas });
+            }
+            return { instrutores: [...porInstrutor.values()], truncado: rows.length >= 1000,
+                observacao: 'Registro informativo: cursoInteiro=true cobre todas as disciplinas do curso (use consultar_disciplinas para listá-las). Ausência de registro não significa impedimento de lecionar.' };
         });
     }
 }
